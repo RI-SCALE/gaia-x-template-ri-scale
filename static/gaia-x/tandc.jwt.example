@@ -1,24 +1,20 @@
-PLACEHOLDER — replace with the real Terms & Conditions VC at static/gaia-x/tandc.jwt
+EXAMPLE — the real file is static/gaia-x/tandc.jwt (git-ignored).
 
-Self-signed with the same key as legal-person.jwt. Single line <header>.<payload>.<signature>.
+The Terms & Conditions VC: your acceptance of the GAIA-X terms. Signed with your identity key,
+with the same header as legal-person.jwt. One line, a JWT: <header>.<payload>.<signature>.
 
-Payload (the VC), Loire / v2 shape:
-
+Payload:
 {
-  "@context": ["https://www.w3.org/ns/credentials/v2", "https://w3id.org/gaia-x/development#"],
+  "@context": ["https://www.w3.org/ns/credentials/v2", "https://w3id.org/gaia-x/2.5.0#"],
   "type": ["VerifiableCredential", "gx:Issuer"],
   "id": "https://YOUR_DOMAIN/gaia-x/tandc.jwt",
   "issuer": "did:web:YOUR_DOMAIN",
+  "validFrom": "2026-12-09T00:00:00.000Z",
+  "validUntil": "2027-03-09T00:00:00.000Z",
   "credentialSubject": {
     "id": "https://YOUR_DOMAIN/gaia-x/tandc.jwt#cs",
     "gaiaxTermsAndConditions": "4bd7554097444c960292b4726c2efa1373485e8a5565d94d41195214c5e0ceb3"
   }
 }
 
-FROM THE WIZARD instead: after 'Download all credentials' you get credentials.zip.
-This credential is inside it as  Terms and conditions.jwt
-The format is automatic (.jwt for anything signed) - there is nothing to choose.
-RENAME it to this file's name; the Wizard never publishes it to your host.
-
-The hash is a fixed constant per Trust Framework release. The value above is what the
-GAIA-X Registry itself used as of 2026-09-15.
+The Wizard produces it (gaia-x-onboarding.md, Step 4, Option A). The hash: Step 3c.

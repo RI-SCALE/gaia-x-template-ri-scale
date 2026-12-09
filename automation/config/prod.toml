@@ -3,8 +3,9 @@
 # the key must be in OpenBao (identity.source = "vault", the default).
 
 [gxdch]
-# Pick ONE operator from https://wizard.lab.gaia-x.eu/api/clearing-houses and use its
-# three hosts consistently (all on /v2). Set them in site.toml.
+# Set in site.toml: the three /v2 hosts of ONE operator, from
+#   curl -s https://registry.lab.gaia-x.eu/v2/api/trusted-issuers
+# ("registration-notary", "registry" and "compliance" lists). See gaia-x-onboarding.md, Step 4.
 notary = ""
 registry = ""
 compliance = ""

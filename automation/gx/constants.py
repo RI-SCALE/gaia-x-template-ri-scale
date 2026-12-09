@@ -100,7 +100,7 @@ ALG_AUTO: Final[str] = "auto"  # config value: derive the JWS alg from the key t
 #   https://gitlab.com/gaia-x/lab/compliance/gx-registry/-/blob/development/src/trust-anchor/services/trust-anchor.service.ts
 OID_EV_SSL: Final[str] = "2.23.140.1.1"
 
-# ── GXDCH APIs (paths below each service's base URL; verified 2026-10-27) ─────
+# ── GXDCH APIs (paths below each service's base URL) ──────────────────────────
 
 REGISTRATION_TYPES: Final[tuple[str, ...]] = ("lei-code", "vat-id", "eori", "tax-id", "country-company-number")
 NOTARY_REGISTRATION_NUMBER: Final[str] = "/registration-numbers/{type}/{value}"

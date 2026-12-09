@@ -1,31 +1,18 @@
-PLACEHOLDER - replace with the real Compliance VC at static/gaia-x/compliance-vc.jwt
+EXAMPLE — the real file is static/gaia-x/compliance-vc.jwt (git-ignored).
 
-This file is the HTTP response body of the compliance call, saved verbatim:
+The Compliance VC: the GXDCH's proof that you are a GAIA-X participant. One line, a JWT:
+<header>.<payload>.<signature>, exactly as the Compliance Service returned it.
+
+The Wizard gets it for you (gaia-x-onboarding.md, Step 4, Option A). Without the Wizard,
+it is the answer to submitting your three credentials:
 
   curl -X POST "https://<operator-compliance>/v2/api/credential-offers/standard-compliance?vcid=<url-encoded URL of THIS file>" \
-       -H 'Content-Type: application/vp+jwt' \
-       --data-binary @your-vp.jwt \
-       -o static/gaia-x/compliance-vc.jwt \
-       -w '\nHTTP %{http_code}  %{content_type}\n'
+       -H 'Content-Type: application/vp+jwt' --data-binary @your-vp.jwt \
+       -o static/gaia-x/compliance-vc.jwt -w '\nHTTP %{http_code}\n'
 
-Expect HTTP 201 with Content-Type application/vc+jwt. The body is ONE line
-<header>.<payload>.<signature> - the Compliance VC as an enveloped VC-JWT.
-On any other status the body is an error JSON: delete this file and fix the cause.
+Keep it only if the answer was HTTP 201; otherwise the file holds an error message.
+How to build the VP: gaia-x-onboarding.md, Step 4, Option B.
 
-
-FROM THE WIZARD instead: after 'Download all credentials' you get credentials.zip.
-This credential is inside it as  Compliance Verifiable Credential.jwt
-The format is automatic (.jwt for anything signed) - there is nothing to choose.
-RENAME it to this file's name; the Wizard never publishes it to your host.
-
-The filename must match the vcid you submitted - it is baked into the signature and can
-never change afterwards. nginx also serves a Wizard-downloaded JSON copy if you keep one
-next to it, but only the JWT at the vcid URL counts.
-
-Expiry: ~90 days observed. Schedule a re-submission job (gaia-x-onboarding.md Step 5).
-
-Contents (lab, 2026-11-02): type gx:ParticipantComplianceCredential. Its credentialSubject
-lists the three VCs you submitted under gx:compliantCredentials as {id, gx:credentialType,
-digestSRI}. digestSRI = "sha256-" + hex SHA-256 of the VC's decoded payload in JCS (RFC 8785)
-canonical form, so republishing a different copy of any of the three breaks it. No endpoints,
-no dataset information - it attests participant status only.
+It lists your three credentials by URL and checksum (gx:compliantCredentials), so verifiers
+fetch them from this site: never replace them without getting a new Compliance VC.
+It expires after about 90 days.

@@ -2,7 +2,6 @@
 
 Every network failure surfaces as StepError with the service's own message, so
 the operator sees why Gaia-X refused something without reading a traceback.
-Request/response contracts verified against the lab services on 2026-10-27.
 """
 
 import re
@@ -40,7 +39,7 @@ NOTARY_TIMEOUT: Final[int] = 60
 COMPLIANCE_TIMEOUT: Final[int] = 180
 
 # The Notary answers 502 when its upstream register is busy, e.g. "could not be
-# validated due to rate limiting in the VAT API" (VIES, seen 2026-11-02); a retry
+# validated due to rate limiting in the VAT API" (VIES); a retry
 # moments later succeeds. Seconds to wait before each retry:
 NOTARY_RETRY_DELAYS: Final[tuple[int, ...]] = (10, 30, 60)
 NOTARY_TRANSIENT_STATUSES: Final[frozenset[int]] = frozenset({429, 502, 503, 504})
