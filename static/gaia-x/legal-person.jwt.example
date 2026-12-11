@@ -1,28 +1,36 @@
-EXAMPLE — the real file is static/gaia-x/legal-person.jwt (git-ignored).
+PLACEHOLDER — not the real file.
 
-The Legal Person VC: who you are. Signed with your identity key. One line, a JWT:
-<header>.<payload>.<signature>.
+The real file, legal-person.jwt, is not part of the project and is ignored by git: each
+deployment has its own, and it is replaced at every renewal.
 
-Protected header:
-  { "alg": "RS256", "typ": "vc+jwt", "cty": "vc",
-    "iss": "did:web:YOUR_DOMAIN", "kid": "did:web:YOUR_DOMAIN#key-1" }
+Put it in this folder at setup and at every renewal. nginx then serves it at
+https://<your-domain>/gaia-x/legal-person.jwt.
 
-Payload:
+What it is
+  The Legal Person VC: who the organisation is (legal name, registration number, addresses),
+  signed with the organisation's identity key.
+
+Where it comes from
+  The Wizard's credentials.zip, file "LegalPerson.jwt" (gaia-x-onboarding.md, Step 4).
+
+What it looks like
+  One line of text, a JWT: <header>.<payload>.<signature>. Copy it unchanged.
+  Decoded, the payload looks like this (useful to check the Wizard's result):
+
 {
   "@context": ["https://www.w3.org/ns/credentials/v2", "https://w3id.org/gaia-x/2.5.0#", { "schema": "https://schema.org/" }],
   "type": ["VerifiableCredential", "gx:LegalPerson"],
-  "id": "https://YOUR_DOMAIN/gaia-x/legal-person.jwt",
-  "issuer": "did:web:YOUR_DOMAIN",
+  "id": "https://<your-domain>/gaia-x/legal-person.jwt",
+  "issuer": "did:web:<your-domain>",
   "validFrom": "2026-12-09T00:00:00.000Z",
   "validUntil": "2027-03-09T00:00:00.000Z",
   "credentialSubject": {
-    "id": "https://YOUR_DOMAIN/gaia-x/legal-person.jwt#cs",
-    "type": "gx:LegalPerson",
+    "id": "https://<your-domain>/gaia-x/legal-person.jwt#cs",
     "schema:name": "<registered legal name>",
-    "gx:registrationNumber": { "id": "https://YOUR_DOMAIN/gaia-x/lrn.jwt#cs" },
+    "gx:registrationNumber": { "id": "https://<your-domain>/gaia-x/lrn.jwt#cs" },
     "gx:headquartersAddress": { "type": "gx:Address", "gx:countryCode": "NL" },
     "gx:legalAddress":        { "type": "gx:Address", "gx:countryCode": "NL" }
   }
 }
 
-The Wizard produces it (gaia-x-onboarding.md, Step 4, Option A). Field rules: Step 3b.
+  The fields are explained in gaia-x-onboarding.md, Step 3b.

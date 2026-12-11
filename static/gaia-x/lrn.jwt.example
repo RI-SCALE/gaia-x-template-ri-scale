@@ -1,14 +1,18 @@
-EXAMPLE — the real file is static/gaia-x/lrn.jwt (git-ignored).
+PLACEHOLDER — not the real file.
 
-The Legal Registration Number VC: your registration number, checked and signed by the GXDCH
-Notary. One line, a JWT: <header>.<payload>.<signature>.
+The real file, lrn.jwt, is not part of the project and is ignored by git: each deployment has
+its own, and it is replaced at every renewal.
 
-The Wizard gets it for you (gaia-x-onboarding.md, Step 4, Option A). Without the Wizard:
+Put it in this folder at setup and at every renewal. nginx then serves it at
+https://<your-domain>/gaia-x/lrn.jwt.
 
-  LRN=https://YOUR_DOMAIN/gaia-x/lrn.jwt
-  curl -G "https://<operator-notary>/v2/registration-numbers/vat-id/<YOUR-VAT-ID>" \
-       --data-urlencode "vcId=$LRN" --data-urlencode "subjectId=$LRN#cs" \
-       -o static/gaia-x/lrn.jwt
+What it is
+  The Legal Registration Number VC: the organisation's registration number (VAT ID, LEI or
+  EORI), checked against the official register and signed by the clearing house's Notary.
 
-vcId must be the URL this file is served from: it is signed into the credential.
-Number types and details: gaia-x-onboarding.md, Step 3a. Lab Notary: gaia-x-dev-test.md.
+Where it comes from
+  The Wizard's credentials.zip, file "LegalRegistrationNumber.jwt"
+  (gaia-x-onboarding.md, Step 4). In the Wizard, its URL must be set to the one above.
+
+What it looks like
+  One line of text, a JWT: <header>.<payload>.<signature>. Copy it unchanged.

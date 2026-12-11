@@ -25,8 +25,7 @@ produce them.
    Wizard and your own key, and publish them in `static/`. Also the reference for certificate
    rules, credential formats and GXDCH operators.
 3. **[`automation/README.md`](automation/README.md)**: the `gx` tool, to automate the same work
-   and the renewals once the manual path works. It hasn't been run on a real host yet, so expect
-   to adapt it. Its `import-zip` command can already be used alone, to place the Wizard's
+   and the renewals once the manual path works. May require some work to adapt to your setup. Its `import-zip` command can already be used alone, to place the Wizard's
    credentials.
 
 ---
@@ -91,5 +90,6 @@ gaia-x-hosting/
     └── gaia-x/{lrn,legal-person,tandc,compliance-vc}.jwt.example
 ```
 
-The files in `static/` belong to one organisation and domain, so they are git-ignored. Each
-committed `.example` file shows the shape of the real file and how to get it.
+The real files in `static/` are not part of the project and are ignored by git: each deployment
+has its own, put in place at setup and at every renewal. Each committed `.example` file is a
+placeholder that says which real file belongs there and where it comes from.

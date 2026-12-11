@@ -46,10 +46,10 @@ rights and working-group access. It is not needed for a Compliance VC. Apply thr
 5. **Publish and renew:** host all six files, re-submit before the Compliance VC expires, and
    optionally announce it on the Credential Event Service (CES).
 
-Steps 3 and 4 are done in the GAIA-X Wizard (Step 4, Option A), which you learned in the lab
+Steps 3 and 4 are done in the GAIA-X Wizard (Step 4, Option A), which you can learn in the lab
 run. You do steps 1, 2 and 5. Once this works, the `gx` tool
-([`automation/README.md`](automation/README.md)) can be adapted to automate steps 2 to 5 and the
-renewals.
+([`automation/README.md`](automation/README.md)) can be adapted to do steps 2 to 5 unattended,
+including the renewals.
 
 ---
 
@@ -233,8 +233,7 @@ key in the browser, and submits them. Use it on the admin machine that holds the
 | `Compliance Verifiable Credential.jwt` | `static/gaia-x/compliance-vc.jwt` |
 
 Or let `gx import-zip` place them by the URL inside each file; it needs only the configuration,
-no key ([`automation/README.md`](automation/README.md), *Importing Wizard credentials*). The zip
-doesn't contain the presentation the Wizard submitted, and you don't need it (see Option B).
+no key ([`automation/README.md`](automation/README.md), *Importing Wizard credentials*).
 
 ### Option B — by hand
 

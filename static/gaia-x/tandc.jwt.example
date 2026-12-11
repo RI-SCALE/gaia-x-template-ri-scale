@@ -1,20 +1,33 @@
-EXAMPLE — the real file is static/gaia-x/tandc.jwt (git-ignored).
+PLACEHOLDER — not the real file.
 
-The Terms & Conditions VC: your acceptance of the GAIA-X terms. Signed with your identity key,
-with the same header as legal-person.jwt. One line, a JWT: <header>.<payload>.<signature>.
+The real file, tandc.jwt, is not part of the project and is ignored by git: each deployment
+has its own, and it is replaced at every renewal.
 
-Payload:
+Put it in this folder at setup and at every renewal. nginx then serves it at
+https://<your-domain>/gaia-x/tandc.jwt.
+
+What it is
+  The Terms & Conditions VC: the organisation's acceptance of the GAIA-X terms, signed with
+  its identity key.
+
+Where it comes from
+  The Wizard's credentials.zip, file "Issuer.jwt" (gaia-x-onboarding.md, Step 4).
+
+What it looks like
+  One line of text, a JWT: <header>.<payload>.<signature>. Copy it unchanged.
+  Decoded, the payload looks like this:
+
 {
   "@context": ["https://www.w3.org/ns/credentials/v2", "https://w3id.org/gaia-x/2.5.0#"],
   "type": ["VerifiableCredential", "gx:Issuer"],
-  "id": "https://YOUR_DOMAIN/gaia-x/tandc.jwt",
-  "issuer": "did:web:YOUR_DOMAIN",
+  "id": "https://<your-domain>/gaia-x/tandc.jwt",
+  "issuer": "did:web:<your-domain>",
   "validFrom": "2026-12-09T00:00:00.000Z",
   "validUntil": "2027-03-09T00:00:00.000Z",
   "credentialSubject": {
-    "id": "https://YOUR_DOMAIN/gaia-x/tandc.jwt#cs",
-    "gaiaxTermsAndConditions": "4bd7554097444c960292b4726c2efa1373485e8a5565d94d41195214c5e0ceb3"
+    "id": "https://<your-domain>/gaia-x/tandc.jwt#cs",
+    "gaiaxTermsAndConditions": "<hash of the terms' text>"
   }
 }
 
-The Wizard produces it (gaia-x-onboarding.md, Step 4, Option A). The hash: Step 3c.
+  The hash is explained in gaia-x-onboarding.md, Step 3c.

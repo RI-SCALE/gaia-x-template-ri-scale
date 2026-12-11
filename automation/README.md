@@ -7,7 +7,7 @@
 
 It runs on the hosting machine as a service of this repository's compose project.
 
-**Where it fits.** The normal path is manual first: the credentials are obtained with the Gaia-X Wizard and copied into `static/` ([`../gaia-x-onboarding.md`](../gaia-x-onboarding.md), Step 4, Option A). `gx` is the next step, to automate that work and the renewals. It works against the Gaia-X lab and a real OpenBao but hasn't been run on a real host yet, so expect to adapt it. The steps it automates are described in [`../gaia-x-dev-test.md`](../gaia-x-dev-test.md), Step 3.
+**Where it fits.** The normal path is manual first: the credentials are obtained with the Gaia-X Wizard and copied into `static/` ([`../gaia-x-onboarding.md`](../gaia-x-onboarding.md), Step 4, Option A). `gx` is the next step, to automate that work and the renewals. The steps it automates are described in [`../gaia-x-dev-test.md`](../gaia-x-dev-test.md), Step 3.
 
 One command is useful from the start, on its own: [`import-zip`](#importing-wizard-credentials) places the Wizard's credentials.
 
@@ -21,7 +21,7 @@ Copy the Wizard's `credentials.zip` to `static/.staging/` (the container sees on
 docker compose run --rm gx import-zip static/.staging/credentials.zip
 ```
 
-It places each credential by the URL inside it, whatever the file is called, and lists what it skipped. Credentials whose URL isn't on your domain are skipped, so a zip from the Wizard's test mode imports nothing.
+It places each credential by the URL inside it, whatever the file is called, and lists what it skipped. Credentials whose URL isn't on your domain are skipped.
 
 It needs only the configuration from *Getting started*, steps 1 and 2 (`.env` and `config/site.toml`; for `GX_ENV=prod` also the operator's hosts), not OpenBao or a key.
 
@@ -35,7 +35,7 @@ The identity certificate's private key signs every credential, so where that key
 
 | | **Setup A: own certificate + OpenBao** (default) | **Setup B: Let's Encrypt** (fallback) |
 |---|---|---|
-| For | An organisation with its own certificate, e.g. from HARICA. Also the production setup. | An organisation with no certificate at all. Dev only. |
+| For | An organisation with its own certificate. Also the production setup. | An organisation with no certificate at all. Dev only. |
 | Identity certificate | Yours, handed over as a `.p12` file | Caddy's Let's Encrypt certificate |
 | Private key | Imported once into **OpenBao**, never exportable. `gx` can only ask OpenBao to sign; no key file exists on the host. | A file in Caddy's storage, read by `gx` |
 | Runs | nginx, OpenBao, Caddy (optional) | nginx, Caddy |
@@ -357,8 +357,5 @@ python3 -m venv ~/.venvs/gx-tests && ~/.venvs/gx-tests/bin/pip install -e ".[tes
 
 | Item | State |
 |---|---|
-| First full run on a real host | Needs the host and EGI's `.p12` |
-| Legal name | Use `EGI Foundation` (as provided) or `STICHTING EGI` (registered name in VIES)? |
 | `--report FILE` | Writes inside the container; only a path under `static/` reaches the host. Needs a mounted log directory. |
 | Notifications | Not built. Hook points: the exit code of `gx status` / `gx run` and the JSON from `--report`. |
-| Production | EV certificate; where OpenBao runs (see Production) |

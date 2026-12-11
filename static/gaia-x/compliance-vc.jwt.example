@@ -1,18 +1,23 @@
-EXAMPLE — the real file is static/gaia-x/compliance-vc.jwt (git-ignored).
+PLACEHOLDER — not the real file.
 
-The Compliance VC: the GXDCH's proof that you are a GAIA-X participant. One line, a JWT:
-<header>.<payload>.<signature>, exactly as the Compliance Service returned it.
+The real file, compliance-vc.jwt, is not part of the project and is ignored by git: each
+deployment has its own, and it is replaced at every renewal.
 
-The Wizard gets it for you (gaia-x-onboarding.md, Step 4, Option A). Without the Wizard,
-it is the answer to submitting your three credentials:
+Put it in this folder at setup and at every renewal. nginx then serves it at
+https://<your-domain>/gaia-x/compliance-vc.jwt.
 
-  curl -X POST "https://<operator-compliance>/v2/api/credential-offers/standard-compliance?vcid=<url-encoded URL of THIS file>" \
-       -H 'Content-Type: application/vp+jwt' --data-binary @your-vp.jwt \
-       -o static/gaia-x/compliance-vc.jwt -w '\nHTTP %{http_code}\n'
+What it is
+  The Compliance VC: the clearing house's proof that the organisation is a GAIA-X participant.
+  Anyone who wants to check our participation fetches it from the URL above.
 
-Keep it only if the answer was HTTP 201; otherwise the file holds an error message.
-How to build the VP: gaia-x-onboarding.md, Step 4, Option B.
+Where it comes from
+  The Wizard's credentials.zip, file "Compliance Verifiable Credential.jwt"
+  (gaia-x-onboarding.md, Step 4).
 
-It lists your three credentials by URL and checksum (gx:compliantCredentials), so verifiers
-fetch them from this site: never replace them without getting a new Compliance VC.
-It expires after about 90 days.
+What it looks like
+  One line of text, a JWT: <header>.<payload>.<signature>. Copy it unchanged.
+
+Keep in mind
+  It lists the other three credentials by URL and checksum, so the four files in this folder
+  always come from the same Wizard run. It expires after about 90 days; then all four are
+  renewed together (gaia-x-onboarding.md, Step 5).

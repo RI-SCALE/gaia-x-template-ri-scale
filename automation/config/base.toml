@@ -51,8 +51,7 @@ vc_renew_days = 21       # re-issue when the Compliance VC has fewer days left
 vc_validity_days = 90    # validUntil of our self-signed VCs and the VP
 
 [credentials]
-# Hash of the Gaia-X terms we accept. preflight stops when the Registry no longer accepts it;
-# changing it means accepting new terms, which is a human decision (gaia-x-onboarding.md, Step 3c).
+# Hash of the Gaia-X terms.
 tandc_hash = "4bd7554097444c960292b4726c2efa1373485e8a5565d94d41195214c5e0ceb3"
 # JSON-LD contexts: the released Gaia-X ontology 2.5.0. That context doesn't define the schema:
 # prefix, so it is declared inline. Keep the gaia-x URL before the inline map: the Compliance
@@ -66,4 +65,4 @@ contexts_tandc = [
   "https://www.w3.org/ns/credentials/v2",
   "https://w3id.org/gaia-x/2.5.0#",
 ]
-shapes_version = "2.5.0"   # Registry shapes read by preflight for the accepted T&C hashes; matches the context
+shapes_version = "2.5.0"   # Registry shapes
