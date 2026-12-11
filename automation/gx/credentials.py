@@ -1,6 +1,6 @@
 """Payloads and JOSE headers for our self-signed credentials (Loire / v2, VC-JOSE-COSE).
 
-Modelled on what the lab GXDCH itself publishes (2026-10-27):
+Modelled on what the lab GXDCH itself publishes:
   - the Registry's own Legal Person, T&C and VP:
       https://registry.lab.gaia-x.eu/development/api/registry-identity/{legal-person,terms-and-conditions,verifiable-presentation}
   - gx-compliance src/jwt/service/jwt-signature-validation.service.ts: `iss` and `kid` are

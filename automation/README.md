@@ -7,9 +7,23 @@
 
 It runs on the hosting machine as a service of this repository's compose project.
 
-**Status (2026-11-05):** dev (Gaia-X lab "Playground"). Both setups below are implemented. Setup A has been tested against a real OpenBao; everything Gaia-X-facing has been validated against the live lab. The first full run on a real host is still to do. Production uses the same code and setup A. It still needs an EV certificate and a production operator.
+**Where it fits.** The normal path is manual first: the credentials are obtained with the Gaia-X Wizard and copied into `static/` ([`../gaia-x-onboarding.md`](../gaia-x-onboarding.md), Step 4, Option A). `gx` is the next step, to automate that work and the renewals. The steps it automates are described in [`../gaia-x-dev-test.md`](../gaia-x-dev-test.md), Step 3.
 
-For background on the manual workflow the tool replaces, see [`../gaia-x-dev-test.md`](../gaia-x-dev-test.md).
+One command is useful from the start, on its own: [`import-zip`](#importing-wizard-credentials) places the Wizard's credentials.
+
+---
+
+## Importing Wizard credentials
+
+Copy the Wizard's `credentials.zip` to `static/.staging/` (the container sees only `static/`) and run:
+
+```bash
+docker compose run --rm gx import-zip static/.staging/credentials.zip
+```
+
+It places each credential by the URL inside it, whatever the file is called, and lists what it skipped. Credentials whose URL isn't on your domain are skipped.
+
+It needs only the configuration from *Getting started*, steps 1 and 2 (`.env` and `config/site.toml`; for `GX_ENV=prod` also the operator's hosts), not OpenBao or a key.
 
 ---
 
@@ -21,7 +35,7 @@ The identity certificate's private key signs every credential, so where that key
 
 | | **Setup A: own certificate + OpenBao** (default) | **Setup B: Let's Encrypt** (fallback) |
 |---|---|---|
-| For | An organisation with its own certificate, e.g. from HARICA. Also the production setup. | An organisation with no certificate at all. Dev only. |
+| For | An organisation with its own certificate. Also the production setup. | An organisation with no certificate at all. Dev only. |
 | Identity certificate | Yours, handed over as a `.p12` file | Caddy's Let's Encrypt certificate |
 | Private key | Imported once into **OpenBao**, never exportable. `gx` can only ask OpenBao to sign; no key file exists on the host. | A file in Caddy's storage, read by `gx` |
 | Runs | nginx, OpenBao, Caddy (optional) | nginx, Caddy |
@@ -164,8 +178,6 @@ Run this daily (cron or a systemd timer). It does nothing until something is due
 - The signed drafts stay in `static/.staging/` for inspection.
 - Fix the cause and run again; finished steps are skipped automatically.
 - **Setup A, "OpenBao is sealed":** the host or OpenBao restarted. Run `automation/openbao/admin.sh unseal`. The run stops before contacting Gaia-X.
-
-**Wizard fallback:** if you obtained the credentials with the Gaia-X Wizard instead, copy its `credentials.zip` to `static/.staging/` (the container sees only `static/`) and run `docker compose run --rm gx import-zip static/.staging/credentials.zip`. It imports only credentials issued for your domain.
 
 ---
 
@@ -311,12 +323,12 @@ automation/
 - **The two setups** differ only in the config and the `Signer` backend.
 - **The Gaia-X formats used** are documented with their sources in the docstrings of `credentials.py` and `gxdch.py`, and the OpenBao formats in `signers.py`.
 
-Gaia-X behaviours the code depends on (gx-compliance source and live lab, 2026-11-02):
+Gaia-X behaviours the code depends on, taken from the gx-compliance source and the live lab:
 
-- **The Compliance VC** is a `gx:ParticipantComplianceCredential`. It lists each submitted credential as `{id, gx:credentialType, digestSRI}`, where `digestSRI` is `sha256-` plus the SHA-256 of the decoded payload in JCS (RFC 8785) form. `submit` refuses a Compliance VC that doesn't list our three credentials with matching digests.
-- **Signatures before shapes.** The Compliance Service checks signatures and resolves DIDs before it checks credential shapes. Its shape check uses only the `credentialSubject`s, merged into one graph, with RDFS inference and then SHACL using the Registry's `/development` shapes.
+- **The Compliance VC** lists each submitted credential as `{id, gx:credentialType, digestSRI}`, where `digestSRI` is `sha256-` plus the SHA-256 of the decoded payload in JCS (RFC 8785) form. `submit` refuses a Compliance VC that doesn't list our three credentials with matching digests.
+- **Shape checks.** The Compliance Service checks signatures and DIDs first, then validates the `credentialSubject`s, merged into one graph, with RDFS inference and SHACL. It takes the ontology version from the first `w3id.org/gaia-x/` context in the VP. Our credentials use the released `2.5.0` ontology and the Notary's LRN uses `development#`, so `issue` puts the LRN last in the VP.
 - **Notary retries.** The Notary returns 502 when the external register it queries (e.g. VIES) is rate-limiting it. `gx` retries after 10, 30 and 60 seconds.
-- **Trust anchors.** Let's Encrypt's current hierarchy and HARICA's TLS roots (2021) are trusted by the Registry on `/development` and `/v2` (checked 2026-11-05).
+- **Trust anchors.** The Registry trusts Let's Encrypt's current hierarchy and HARICA's 2021 TLS roots.
 
 ### Tests
 
@@ -341,14 +353,9 @@ python3 -m venv ~/.venvs/gx-tests && ~/.venvs/gx-tests/bin/pip install -e ".[tes
 | `test_live_lab.py` (`--live`) | Lab Notary with EGI's VAT ID; Registry reads; real Let's Encrypt chains checked by the Registry; a full Compliance run signed by the vc-jwt.io test identity (the Wizard's test mode) |
 | `test_live_shapes.py` (`--live`, needs `pyshacl`) | EGI's credentials against the lab SHACL shapes, built the way the Compliance Service builds its graph; broken variants are rejected |
 
-One check isn't automated: verifying `gx`'s JWTs with the Compliance Service's own library (jose 4.15.9, Node). It was run once by hand on 2026-11-02, and all JWTs verified.
-
 ### Open points
 
 | Item | State |
 |---|---|
-| First full run on a real host | Needs the host and EGI's `.p12` |
-| Legal name | Use `EGI Foundation` (as provided) or `STICHTING EGI` (registered name in VIES)? |
 | `--report FILE` | Writes inside the container; only a path under `static/` reaches the host. Needs a mounted log directory. |
 | Notifications | Not built. Hook points: the exit code of `gx status` / `gx run` and the JSON from `--report`. |
-| Production | EV certificate; where OpenBao runs (see Production) |

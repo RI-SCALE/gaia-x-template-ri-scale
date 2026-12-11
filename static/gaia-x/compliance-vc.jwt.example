@@ -1,31 +1,23 @@
-PLACEHOLDER - replace with the real Compliance VC at static/gaia-x/compliance-vc.jwt
+PLACEHOLDER — not the real file.
 
-This file is the HTTP response body of the compliance call, saved verbatim:
+The real file, compliance-vc.jwt, is not part of the project and is ignored by git: each
+deployment has its own, and it is replaced at every renewal.
 
-  curl -X POST "https://<operator-compliance>/v2/api/credential-offers/standard-compliance?vcid=<url-encoded URL of THIS file>" \
-       -H 'Content-Type: application/vp+jwt' \
-       --data-binary @your-vp.jwt \
-       -o static/gaia-x/compliance-vc.jwt \
-       -w '\nHTTP %{http_code}  %{content_type}\n'
+Put it in this folder at setup and at every renewal. nginx then serves it at
+https://<your-domain>/gaia-x/compliance-vc.jwt.
 
-Expect HTTP 201 with Content-Type application/vc+jwt. The body is ONE line
-<header>.<payload>.<signature> - the Compliance VC as an enveloped VC-JWT.
-On any other status the body is an error JSON: delete this file and fix the cause.
+What it is
+  The Compliance VC: the clearing house's proof that the organisation is a GAIA-X participant.
+  Anyone who wants to check our participation fetches it from the URL above.
 
+Where it comes from
+  The Wizard's credentials.zip, file "Compliance Verifiable Credential.jwt"
+  (gaia-x-onboarding.md, Step 4).
 
-FROM THE WIZARD instead: after 'Download all credentials' you get credentials.zip.
-This credential is inside it as  Compliance Verifiable Credential.jwt
-The format is automatic (.jwt for anything signed) - there is nothing to choose.
-RENAME it to this file's name; the Wizard never publishes it to your host.
+What it looks like
+  One line of text, a JWT: <header>.<payload>.<signature>. Copy it unchanged.
 
-The filename must match the vcid you submitted - it is baked into the signature and can
-never change afterwards. nginx also serves a Wizard-downloaded JSON copy if you keep one
-next to it, but only the JWT at the vcid URL counts.
-
-Expiry: ~90 days observed. Schedule a re-submission job (gaia-x-onboarding.md Step 5).
-
-Contents (lab, 2026-11-02): type gx:ParticipantComplianceCredential. Its credentialSubject
-lists the three VCs you submitted under gx:compliantCredentials as {id, gx:credentialType,
-digestSRI}. digestSRI = "sha256-" + hex SHA-256 of the VC's decoded payload in JCS (RFC 8785)
-canonical form, so republishing a different copy of any of the three breaks it. No endpoints,
-no dataset information - it attests participant status only.
+Keep in mind
+  It lists the other three credentials by URL and checksum, so the four files in this folder
+  always come from the same Wizard run. It expires after about 90 days; then all four are
+  renewed together (gaia-x-onboarding.md, Step 5).

@@ -1,28 +1,18 @@
-PLACEHOLDER — replace with the real Legal Registration Number VC at static/gaia-x/lrn.jwt
+PLACEHOLDER — not the real file.
 
-This file must contain the enveloped VC-JWT returned by the GXDCH Notary — a single
-line of the form <base64url-header>.<base64url-payload>.<base64url-signature>
-with no surrounding JSON and no trailing newline issues.
+The real file, lrn.jwt, is not part of the project and is ignored by git: each deployment has
+its own, and it is replaced at every renewal.
 
-How to obtain it (url-encode the vcId; both query parameters are mandatory):
+Put it in this folder at setup and at every renewal. nginx then serves it at
+https://<your-domain>/gaia-x/lrn.jwt.
 
-  VCID=$(python -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1],safe=''))" \
-         "https://YOUR_DOMAIN/gaia-x/lrn.jwt")
+What it is
+  The Legal Registration Number VC: the organisation's registration number (VAT ID, LEI or
+  EORI), checked against the official register and signed by the clearing house's Notary.
 
-  curl "https://<operator-notary>/v2/registration-numbers/lei-code/<YOUR-LEI>\
-?vcId=$VCID&subjectId=did:web:YOUR_DOMAIN" -o static/gaia-x/lrn.jwt
+Where it comes from
+  The Wizard's credentials.zip, file "LegalRegistrationNumber.jwt"
+  (gaia-x-onboarding.md, Step 4). In the Wizard, its URL must be set to the one above.
 
-Accepted {type} path segments: lei-code (preferred), vat-id, eori, tax-id,
-country-company-number.  EUID is NOT supported by any Notary endpoint.
-
-The vcId you pass MUST equal the URL this file is served from — it is baked into the
-signature, so it can never change afterwards.
-
-FROM THE WIZARD instead: after 'Download all credentials' you get credentials.zip.
-This credential is inside it as  Legal registration number.jwt
-The format is automatic (.jwt for anything signed) - there is nothing to choose.
-RENAME it to this file's name; the Wizard never publishes it to your host.
-
-Dev/test uses the same call against
-https://registrationnumber.notary.lab.gaia-x.eu/development — the number is validated
-against real external registries even there.
+What it looks like
+  One line of text, a JWT: <header>.<payload>.<signature>. Copy it unchanged.

@@ -1,35 +1,36 @@
-PLACEHOLDER — replace with the real Legal Person VC at static/gaia-x/legal-person.jwt
+PLACEHOLDER — not the real file.
 
-This file must contain the enveloped VC-JWT you signed yourself with the key matching
-static/cert.pem — a single line <header>.<payload>.<signature>.
+The real file, legal-person.jwt, is not part of the project and is ignored by git: each
+deployment has its own, and it is replaced at every renewal.
 
-JWT header:  alg RS256 or ES256 (must match the key type in did.json)
-             kid did:web:YOUR_DOMAIN#key-1   (the verification method from did.json)
-             iss did:web:YOUR_DOMAIN
+Put it in this folder at setup and at every renewal. nginx then serves it at
+https://<your-domain>/gaia-x/legal-person.jwt.
 
-Payload (the VC), Loire / v2 shape:
+What it is
+  The Legal Person VC: who the organisation is (legal name, registration number, addresses),
+  signed with the organisation's identity key.
+
+Where it comes from
+  The Wizard's credentials.zip, file "LegalPerson.jwt" (gaia-x-onboarding.md, Step 4).
+
+What it looks like
+  One line of text, a JWT: <header>.<payload>.<signature>. Copy it unchanged.
+  Decoded, the payload looks like this (useful to check the Wizard's result):
 
 {
-  "@context": ["https://www.w3.org/ns/credentials/v2", "https://w3id.org/gaia-x/development#"],
-  "type": ["VerifiableCredential"],
-  "id": "https://YOUR_DOMAIN/gaia-x/legal-person.jwt",
-  "issuer": "did:web:YOUR_DOMAIN",
+  "@context": ["https://www.w3.org/ns/credentials/v2", "https://w3id.org/gaia-x/2.5.0#", { "schema": "https://schema.org/" }],
+  "type": ["VerifiableCredential", "gx:LegalPerson"],
+  "id": "https://<your-domain>/gaia-x/legal-person.jwt",
+  "issuer": "did:web:<your-domain>",
+  "validFrom": "2026-12-09T00:00:00.000Z",
+  "validUntil": "2027-03-09T00:00:00.000Z",
   "credentialSubject": {
-    "id": "https://YOUR_DOMAIN/gaia-x/legal-person.jwt#cs",
-    "type": "gx:LegalParticipant",
-    "gx:legalName": "<registered legal name, exactly as in the official registry>",
-    "gx:legalRegistrationNumber": { "id": "https://YOUR_DOMAIN/gaia-x/lrn.jwt" },
-    "gx:headquarterAddress": { "gx:countrySubdivisionCode": "XX-YY" },
-    "gx:legalAddress":       { "gx:countrySubdivisionCode": "XX-YY" }
+    "id": "https://<your-domain>/gaia-x/legal-person.jwt#cs",
+    "schema:name": "<registered legal name>",
+    "gx:registrationNumber": { "id": "https://<your-domain>/gaia-x/lrn.jwt#cs" },
+    "gx:headquartersAddress": { "type": "gx:Address", "gx:countryCode": "NL" },
+    "gx:legalAddress":        { "type": "gx:Address", "gx:countryCode": "NL" }
   }
 }
 
-FROM THE WIZARD instead: after 'Download all credentials' you get credentials.zip.
-This credential is inside it as  <Legal Person document name>.jwt  (may appear as Document-N.jwt; decode to identify)
-The format is automatic (.jwt for anything signed) - there is nothing to choose.
-RENAME it to this file's name; the Wizard never publishes it to your host.
-
-The country codes are ISO 3166-2 subdivision codes (e.g. NL-NH), not country codes.
-`gx:legalRegistrationNumber` references the LRN VC by its resolvable URL.
-
-The `id` MUST equal the URL this file is served from, and must never change.
+  The fields are explained in gaia-x-onboarding.md, Step 3b.

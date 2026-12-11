@@ -113,6 +113,15 @@ def test_key_change_reissues_everything(setup, pki: Pki) -> None:
     assert jws.verify(deployment.published(fake.cfg)["legal_person"], key)
 
 
+def test_vp_puts_our_credentials_before_the_notarys(setup) -> None:
+    """The Compliance Service takes the ontology version from the first gaia-x context in the VP."""
+    _, fake = setup
+    run(fake)
+    vp = jws.decode(fake.submitted[-1])[1]
+    types = [jws.decode(e["id"].split(",", 1)[1])[1]["type"][-1] for e in vp["verifiableCredential"]]
+    assert types == ["gx:LegalPerson", "gx:Issuer", "gx:VatID"]
+
+
 def test_refusal_leaves_the_live_files_alone(setup) -> None:
     deployment, fake = setup
     run(fake)

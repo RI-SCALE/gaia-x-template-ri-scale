@@ -98,7 +98,7 @@ def test_registry_reads(deployment: Deployment) -> None:
                                            Response(409, '{"message":"Root certificate is not self-signed"}')])
     assert http.ev_only() is True
     assert http.accepted_tandc_hashes() == {"a" * 64, "b" * 64}
-    assert session.calls[1]["url"].endswith("/development/shapes/development")
+    assert session.calls[1]["url"].endswith("/development/shapes/2.5.0")   # shapes_version in base.toml
     assert http.chain_accepted("https://gx.test/cert.pem") == (True, 'HTTP 200: {"result":true}')
     ok, detail = http.chain_accepted("https://gx.test/cert.pem")
     assert not ok and "not self-signed" in detail

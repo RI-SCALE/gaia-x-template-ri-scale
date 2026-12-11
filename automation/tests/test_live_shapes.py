@@ -1,9 +1,11 @@
 """Our credentials against the lab's SHACL shapes, validated the way gx-compliance does it.
 
-Mirrors gx-compliance src/vp-validation/service/shacl.service.ts (development, 2026-11-02):
+Mirrors gx-compliance src/vp-validation/service/shacl.service.ts:
 each credentialSubject gets its VC's @context and type = VC types + subject types; all
-subjects go into one @graph; JSON-LD contexts come from gx-compliance's bundled copies;
-RDFS inference with the Gaia-X ontology; then SHACL with the Registry's shapes.
+subjects go into one @graph; JSON-LD contexts come from gx-compliance's bundled copies, or
+from the Registry for the ones it doesn't bundle; RDFS inference with the Gaia-X ontology;
+then SHACL with the Registry's shapes for the ontology version our credentials use. The
+Notary's LRN uses another version, so these shapes don't check it.
 
 Run with: pip install -e ".[test,shacl]" && pytest --live
 """
@@ -25,14 +27,14 @@ pytestmark = pytest.mark.live
 rdflib = pytest.importorskip("rdflib")
 pyshacl = pytest.importorskip("pyshacl")
 
-GAIA_X = "https://w3id.org/gaia-x/development#"
+GAIA_X = "https://w3id.org/gaia-x/2.5.0#"   # the ontology our credentials use (config/base.toml)
 GX_COMPLIANCE_CONTEXTS = ("https://gitlab.com/api/v4/projects/gaia-x%2Flab%2Fcompliance%2Fgx-compliance"
                           "/repository/files/src%2Fcontexts%2F{name}.json/raw?ref=development")
 BUNDLED = {   # gx-compliance src/common/providers/document-loader.provider.ts
     "http://schema.org/": "schema_context",
     "https://schema.org/": "schema_context",
     "https://www.w3.org/ns/credentials/v2": "credentials_v2_context",
-    GAIA_X: "development_context",
+    "https://w3id.org/gaia-x/development#": "development_context",   # the Notary's LRN
 }
 
 
@@ -47,7 +49,10 @@ def lab_rdf() -> dict[str, Any]:
     return {
         "shapes": rdflib.Graph().parse(data=get(GAIA_X, "text/turtle"), format="turtle"),
         "ontology": rdflib.Graph().parse(data=get(GAIA_X, "application/rdf+xml"), format="turtle"),
-        "contexts": {url: contexts[name] for url, name in BUNDLED.items()},
+        "contexts": {
+            **{url: contexts[name] for url, name in BUNDLED.items()},
+            GAIA_X: json.loads(get(GAIA_X, "application/ld+json"))["@context"],
+        },
     }
 
 
@@ -59,7 +64,9 @@ def subject_graph(vcs: list[dict[str, Any]], contexts: dict[str, Any]) -> dict[s
     subjects = []
     for vc in vcs:
         for cs in as_list(vc["credentialSubject"]):
-            ctx = [contexts.get(c, c) for c in as_list(vc["@context"]) + as_list(cs.get("@context", []))]
+            # a context entry is a URL (resolved to its document) or an inline map (kept as it is)
+            ctx = [contexts.get(c, c) if isinstance(c, str) else c
+                   for c in as_list(vc["@context"]) + as_list(cs.get("@context", []))]
             types = as_list(vc.get("type", [])) + as_list(cs.get("type", []))
             subjects.append({**cs, "@context": ctx, "type": types})
     return {"@graph": subjects}

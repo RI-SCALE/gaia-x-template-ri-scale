@@ -1,4 +1,4 @@
-"""Step helpers and the Compliance VC check (formats as returned by the lab, 2026-11-02)."""
+"""Step helpers, the Compliance VC check and the Wizard zip import."""
 
 import hashlib
 import json
@@ -31,7 +31,7 @@ def test_digest_sri_is_sha256_of_jcs_payload() -> None:
 
 
 def test_digest_sri_matches_a_real_lab_value() -> None:
-    """The T&C credential from the 2026-11-02 lab run and the digest the Compliance VC listed for it."""
+    """A T&C credential from a real lab run and the digest the Compliance VC listed for it."""
     payload = {
         "@context": ["https://www.w3.org/ns/credentials/v2", "https://w3id.org/gaia-x/development#"],
         "type": ["VerifiableCredential", "gx:Issuer"],
@@ -136,19 +136,53 @@ def test_import_wizard_zip(deployment: Deployment, tmp_path: Path) -> None:
     other = jws.encode({"alg": "none"}, {"id": "https://wizard.test/x.jwt"}, lambda d: b"")
     archive = tmp_path / "credentials.zip"
     with zipfile.ZipFile(archive, "w") as z:
-        z.writestr("Terms and conditions.jwt", ours)
-        z.writestr("Legal Person.jwt", foreign)
+        z.writestr("Issuer.jwt", ours)
+        z.writestr("LegalPerson.jwt", foreign)
         z.writestr("Other.jwt", other)
-        z.writestr("readme.json", json.dumps({}))
+        z.writestr("Document-4.json", json.dumps({}))
     lines = import_wizard_zip(cfg, archive)
     assert cfg.path("tandc").read_text() == ours
     assert not cfg.path("legal_person").exists()
-    assert "imported gaia-x/tandc.jwt" in lines and sum("skipped" in line for line in lines) == 2
+    assert "imported gaia-x/tandc.jwt" in lines and sum("skipped" in line for line in lines) == 3
+    assert "skipped Document-4.json: not a .jwt file" in lines
+
+
+def test_import_wizard_zip_production_mode_bundle(deployment: Deployment, tmp_path: Path) -> None:
+    """A Wizard production-mode zip whose LRN id was left at the Wizard's default: the other three import."""
+    cfg = deployment.config()
+
+    def vc(header: dict, payload: dict) -> str:
+        return jws.encode({"alg": "none", **header}, payload, lambda d: b"")
+
+    hosted_lrn = "https://wizard.gaia-x.eu/api/credentials/b500151b-48bc-4b03-8e54-57c2d16488e2"
+    files = {
+        "LegalPerson.jwt": vc({"iss": cfg.did}, {"id": cfg.url("legal_person"), "type": ["gx:LegalPerson"]}),
+        "Issuer.jwt": vc({"iss": cfg.did}, {"id": cfg.url("tandc"), "type": ["gx:Issuer"]}),
+        "LegalRegistrationNumber.jwt": vc({"iss": "did:web:notary.test:v2"}, {"id": hosted_lrn, "type": ["gx:VatID"]}),
+        "Compliance Verifiable Credential.jwt": vc(
+            {"iss": COMPLIANCE_DID}, {"id": cfg.url("compliance"), "type": ["gx:ParticipantComplianceCredential"]}
+        ),
+    }
+    archive = tmp_path / "credentials.zip"
+    with zipfile.ZipFile(archive, "w") as z:
+        for name, token in files.items():
+            z.writestr(name, token)
+    lines = import_wizard_zip(cfg, archive)
+    for name, file in (("legal_person", "LegalPerson.jwt"), ("tandc", "Issuer.jwt"),
+                       ("compliance", "Compliance Verifiable Credential.jwt")):
+        assert cfg.path(name).read_text() == files[file]
+    assert not cfg.path("lrn").exists()
+    assert any(line.startswith("skipped LegalRegistrationNumber.jwt") and hosted_lrn in line for line in lines)
 
 
 def test_import_wizard_zip_without_our_credentials(deployment: Deployment, tmp_path: Path) -> None:
+    """A Wizard test-mode zip: placeholder ids and the Wizard's test issuer."""
     archive = tmp_path / "credentials.zip"
     with zipfile.ZipFile(archive, "w") as z:
-        z.writestr("x.jwt", jws.encode({"alg": "none"}, {"id": "https://wizard.test/x"}, lambda d: b""))
+        z.writestr("LegalPerson.jwt", jws.encode({"alg": "none", "iss": "did:web:vc-jwt.io"},
+                                                 {"id": "https://example.org/?uid=23210aa1"}, lambda d: b""))
+        z.writestr("Compliance Verifiable Credential.jwt",
+                   jws.encode({"alg": "none"}, {"id": "https://gaia-x.eu/.well-known/compliance-credential.jwt"},
+                              lambda d: b""))
     with pytest.raises(StepError, match="Path A"):
         import_wizard_zip(deployment.config(), archive)

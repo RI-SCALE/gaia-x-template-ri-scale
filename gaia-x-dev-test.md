@@ -1,364 +1,224 @@
-# GAIA-X Dev/Test Integration — Developer Runbook
+# GAIA-X lab run
 
-> Goal: prove our plumbing end-to-end and get a **lab-issued Compliance VC**, using a free
-> Let's Encrypt certificate.
->
-> **Verified against the live GAIA-X lab services on 2026-09-15** (Wizard v2.3.0, Loire/v2
-> ontology). The official GAIA-X user guide may be outdated and deviate from the deployed version of Wizard.
+Before going to production, use the free GAIA-X lab to:
+
+1. **learn the GAIA-X Wizard**, the tool used for the production credentials, and check that
+   our legal data passes;
+2. **prepare and check the hosting**: certificate chain, `did.json`, serving;
+3. optionally, **obtain a lab Compliance VC for our own identity**, by hand.
+
+Production then follows in [`gaia-x-onboarding.md`](gaia-x-onboarding.md).
+
+Last checked against the live GAIA-X lab services: 2026-12-09.
 
 ---
 
-## Read before starting: this deployment *is* the production deployment
+## What carries over to production
 
-Everything built here is reused for production unchanged. **The project stays the same — only
-the contents change.** 
+Everything built here is reused unchanged; only the files in `static/` are replaced.
 
-| | Stays identical dev → prod | Must be replaced for prod |
+| | Stays the same | Replaced for production |
 |---|---|---|
-| `docker-compose.yml`, `nginx/`, `scripts/` | ✅ | |
-| Domain and URL layout (`did.json`, `cert.pem`, `/gaia-x/*`) | ✅ | |
-| Identity certificate (`static/cert.pem`) | | Let's Encrypt → **EV SSL** |
-| Signing key pair | | comes with the new certificate |
-| `static/.well-known/did.json` | | regenerate from the new key |
-| All four credentials | | re-sign; LRN re-issued by the **production** Notary |
-| GXDCH endpoints | | `lab…/development` → `<operator>…/v2` |
+| Compose project, nginx, scripts | ✅ | |
+| Domain and URL layout | ✅ | |
+| Identity certificate and its key | | an EV SSL certificate ([`gaia-x-onboarding.md`](gaia-x-onboarding.md), Step 1) |
+| `did.json` | | regenerated from the new certificate |
+| The four credentials | | issued by a production GXDCH |
 
-Two consequences worth deciding **before any deployment**:
-
-1. **Use a permanent domain.** `did:web` and every VC URL are meant to be stable forever.
-   Don't test on a throwaway hostname.
-2. **In production the TLS certificate and the identity certificate are two different certs.**
-   Here, one Let's Encrypt cert does both jobs. In production nginx keeps a Let's Encrypt TLS
-   cert, while `static/cert.pem` becomes the EV SSL identity cert. Plan two renewal cycles.
-
-> ⚠️ **Before buying a certificate**, read Step 1 of
-> [`gaia-x-onboarding.md`](gaia-x-onboarding.md). Short version: production needs an **EV SSL**
-> certificate.
+So use the domain you intend to keep: the DID and every credential URL derive from it.
 
 ---
 
-## Two different "dev tests"
+## Lab endpoints
 
-The Wizard was reworked in **v2.0.0 (2026-05-25)**. It no longer has a "use my own certificate
-against the development environment" mode. Therefore, two types of a test suggested:
-
-| | Path A — Wizard smoke test | Path B — real dev test |
-|---|---|---|
-| **Effort** | ~10 min, nothing to prepare | Steps 1–5 of this doc |
-| **Uses our cert / DID?** | **No** — signs with a shared dummy key, issuer is `did:web:vc-jwt.io:api` | **Yes** |
-| **How** | Wizard defaults, don't touch anything | Our own tooling → POST straight to the lab Compliance API |
-| **Proves** | GAIA-X is up; our legal name + registration number pass the Notary | Our certificate, `did:web`, hosting and signing all work |
-
-**Do Path A first** (it is free and instant and de-risks Step 0), then **do Path B** — B is the
-one that actually validates the deployment. Path B does **not** use the Wizard.
-
-Path B can be run by hand (Steps 1–5) or by the `gx` tool in a few commands: see
-[Automated dev run](#automated-dev-run-the-gx-tool) after Step 0.
-
----
-
-## Environment: use the `development` deployment path
-
-Every lab service exposes several deployment paths.
-
-| Service | Dev/test endpoint |
+| Service | Endpoint |
 |---|---|
+| Notary (registration numbers) | `https://registrationnumber.notary.lab.gaia-x.eu/development` |
+| Registry (trust anchors, shapes) | `https://registry.lab.gaia-x.eu/development` |
 | Compliance | `https://compliance.lab.gaia-x.eu/development` |
-| Registry (trust anchors) | `https://registry.lab.gaia-x.eu/development` |
-| Notary (registration number) | `https://registrationnumber.notary.lab.gaia-x.eu/development` |
-| CES (do **not** push test credentials) | `https://ces-development.lab.gaia-x.eu` |
-| Wizard (Path A only) | `https://wizard.lab.gaia-x.eu` |
+| Credential Event Service (CES) | `https://ces-development.lab.gaia-x.eu` — don't push test credentials: it is public |
+| Wizard | `https://wizard.gaia-x.eu` |
 
-> ⚠️ **Do not use the `/v2` path for a dev test.** `registry.lab.gaia-x.eu/v2` rejects any
-> non-EV certificate outright (`409 — The leaf certificate provided is not EV-SSL,
-> 2.23.140.1.1 OID is missing`). `/development` accepts Let's Encrypt.
-> All paths are listed at <https://catalogue.lab.gaia-x.eu/>.
+Use the `/development` path. The lab's `/v2` path behaves like production and refuses any
+certificate that isn't EV SSL. All lab paths are listed at <https://catalogue.lab.gaia-x.eu/>.
 
 ---
 
-## Step 0 — Collect the legal info
+## Step 0 — Legal data
 
-The registration number is validated against **real external registries even in dev**, so it
-must be genuine.
-
-| # | Required | Example |
-|---|---|---|
-| 1 | **Registered legal name**, exactly as in the official registry | `Stichting EGI` |
-| 2 | **Registration number + type** (see below) | LEI `9695007587FA72F7E115` or VAT `NL123456789B01` |
-| 3 | **Headquarters address**: country as ISO 3166-1 code | `NL` |
-| 4 | **Legal address**: country as ISO 3166-1 code (often the same) | `NL` |
-
-**Accepted number types.** The Notary supports five; the Wizard UI only offers three:
-
-| Type | Notary (`/development`) | Wizard UI |
-|---|---|---|
-| `lei-code` / `leiCode` | yes | yes |
-| `vat-id` / `vatID` | yes | yes |
-| `eori` / `EORI` | yes | yes |
-| `tax-id` (OpenCorporates) | yes | no |
-| `country-company-number` | yes | no |
-
-- **Prefer LEI**, then VAT. **EUID is not supported** by the Notary.
-- Addresses: the current `gx:Address` shape is closed. It takes `gx:countryCode` (ISO 3166-1,
-  required) and optionally street, locality, postal code and a NUTS-2 `vcard:region`. **ISO 3166-2
-  subdivision codes (`NL-NH`) are no longer accepted.** Checked against the Registry's SHACL
-  shapes on 2026-10-27.
-
----
-
-## Automated dev run: the `gx` tool
-
-The `gx` tool in [`automation/`](automation/) does Path B (Steps 1–5 below) for you. It runs
-on the hosting machine as a compose service. The manual steps below stay as the reference for
-what it does.
-
-| Automated | Still yours |
+| Required | Example |
 |---|---|
-| `cert.pem` (identity certificate + self-signed root), `did.json` | Step 0 legal data (once, in a config file) |
-| Pre-flight checks: signing key, live files, Registry chain check, T&C hash | DNS for the domain, ports 80/443 open |
-| LRN from the Notary; Legal Person, T&C and VP signed | Importing the organisation's certificate (`.p12`) into OpenBao, once per certificate |
-| Submission, validation and publishing of the Compliance VC | Reading the error if Gaia-X refuses something |
-| Renewal: re-runs re-issue when the Compliance VC nears expiry or the key changes | |
+| Registered legal name, exactly as in the official register | `Stichting EGI` |
+| One registration number and its type | VAT ID `NL821984986B01` |
+| Country of the headquarters (ISO 3166-1) | `NL` |
+| Country of the legal address (ISO 3166-1) | `NL` |
 
-The identity certificate is the organisation's own (e.g. from HARICA), with its key kept in
-OpenBao, an open-source secrets vault that runs as a container next to nginx and signs for the
-tool, so the key never sits in a file on the host. Without any certificate, Caddy's Let's
-Encrypt certificate can double as the identity instead. Either way the `certbot` command of Step 1 isn't needed.
+The registration number is checked against the real external register (VIES for a VAT ID)
+even in the lab, so it must be genuine. The Wizard accepts LEI, VAT ID and EORI; EUID is not
+supported.
 
-**How to set it up and run it:** [`automation/README.md`](automation/README.md), sections
-*Choose your setup* and *Getting started*.
+Addresses take only the country code, plus optionally street, postal code, locality and a
+NUTS-2 region (`NL32`). Subdivision codes such as `NL-NH` are refused.
 
 ---
 
-## Step 1 — Domain + Let's Encrypt certificate
+## Step 1 — The Wizard in test mode
 
-For dev, **Let's Encrypt is accepted** — the lab `/development` path does not require the EV SSL
-certificate that production does. Use a domain topology we would keep in production, e.g.
-`gaia-x.<our-domain>` — the `did:web` and the VC URLs are meant to be permanent.
+The Wizard is used for the production credentials too, so this is the time to learn it. Its
+own key works only against production clearing houses; against the lab, it runs in **test
+mode**, signing with its own test identity. That checks our **legal data**: the registration
+number passes a GAIA-X Notary and the data passes the Compliance Service's validation.
+
+1. Open <https://wizard.gaia-x.eu/> → **Participant compliance** → **Fill in manually**.
+2. **Start:** switch **off** *I'll use my own private key for signing (production use)*. It is
+   on by default. The page then warns that the result is for testing only.
+3. **Legal Person:** enter the Step 0 data. **Next** sends the number to the lab Notary; a wrong
+   number fails here.
+4. **Terms & Conditions:** tick *I agree to the terms and conditions*.
+5. **Review & sign:** **Sign**.
+6. **Compliance Check:** **Submit to a GXDCH for compliance checking**.
+
+Success is a page with a *Compliance credential* tagged "Test". Each credential has a **View**
+button that shows its content: a good way to see what the production credentials will contain.
+
+**What to do with the result:** nothing. *Download all credentials* gives a `credentials.zip`,
+but its credentials belong to the Wizard's test identity (`did:web:vc-jwt.io`), not to us: don't
+host them and don't push them to CES.
+
+**What leaves your browser:** the registration number goes to the lab Notary, and the legal name
+and countries go to the external `vc-jwt.io` service, which signs for the test identity. Nothing
+is stored on the Wizard's server.
+
+---
+
+## Step 2 — Prepare and check the hosting
+
+The same steps are needed in production; doing them now finds problems early.
+
+### 2.1 Certificate and `cert.pem`
+
+Get a Let's Encrypt certificate for the domain, or use the organisation's own:
 
 ```bash
 certbot certonly --standalone -d gaia-x.our-domain.eu
 ```
 
-### ⚠️ Build `cert.pem` correctly — this is the #1 cause of failure
+`cert.pem` must hold the **full chain, leaf first, ending in a self-signed root**. This is the
+most common cause of failure:
 
-`fullchain.pem` alone **will be rejected**. The Registry requires a chain that ends in a
-**self-signed root**, and it also needs every cross-signed intermediate in between. Both
-failure modes were reproduced:
-
-| `cert.pem` contents | Registry `/development` says |
+| `cert.pem` contains | Registry answers |
 |---|---|
-| `fullchain.pem` only | `409` — *Root certificate is not self-signed* |
-| leaf + intermediate + self-signed root, skipping the cross-signed root | `409` — *… invalid signature* |
-| **`fullchain.pem` + self-signed root appended** | **`200 {"result":true}`** ✅ |
+| leaf and intermediates only (certbot's `fullchain.pem`, `openssl pkcs12 -chain`) | `409` *Root certificate is not self-signed* |
+| the self-signed root, but a cross-signed intermediate left out | `409` *… invalid signature* |
+| **leaf, all intermediates, self-signed root** | **`200 {"result":true}`** |
 
 ```bash
-# fullchain.pem = leaf -> LE intermediate -> LE cross-signed root
 cp /etc/letsencrypt/live/gaia-x.our-domain.eu/fullchain.pem static/cert.pem
-# append Let's Encrypt's self-signed root to terminate the chain
-curl -s https://letsencrypt.org/certs/isrgrootx1.pem >> static/cert.pem
+curl -s https://letsencrypt.org/certs/isrgrootx1.pem >> static/cert.pem   # the self-signed root
 
-# sanity check: the LAST certificate must be self-signed (subject == issuer)
-openssl crl2pkcs7 -nocrl -certfile static/cert.pem | openssl pkcs7 -print_certs -noout
+# from a CA's PKCS#12 instead:
+#   openssl pkcs12 -in our-cert.p12 -nokeys -chain -out static/cert.pem
+#   cat root-ca.pem >> static/cert.pem
 ```
 
-Keep `privkey.pem` outside the repo. The **same key pair** signs the credentials, so `cert.pem`
-and the signing key must always match.
+The certificate's key signs the credentials. Keep it out of the repository and off the web
+host.
 
-> Verify the last certificate is self-signed.
-
----
-
-## Step 2 — Generate `did.json` and serve the files
+### 2.2 `did.json`, serving and credential URLs
 
 ```bash
-python scripts/generate_did_json.py \
-    --domain gaia-x.our-domain.eu \
-    --cert static/cert.pem \
+python scripts/generate_did_json.py --domain gaia-x.our-domain.eu --cert static/cert.pem \
     > static/.well-known/did.json
-
-docker compose up -d       # nginx already sets Content-Type + CORS
+docker compose up -d
 ```
 
-```bash
-curl -I https://gaia-x.our-domain.eu/.well-known/did.json   # 200 + Access-Control-Allow-Origin: *
-curl -I https://gaia-x.our-domain.eu/cert.pem               # 200
-```
+The script also checks the chain from 2.1 (add `--strict` to fail on problems).
 
-### Plan the VC URLs now
+Every credential carries its own URL as its `id`, fixed before it is issued and never changed
+afterwards. Use the standard paths:
 
-Every credential carries its own URL as its `id`, decided **before** signing — the Notary refuses
-to issue without one (`400 — The verifiable credential ID is missing`), and the Compliance VC
-will contain these URLs as `{id, integrity}` pointers. Reserve these paths:
-
-| Credential | Suggested URL |
+| Credential | URL |
 |---|---|
-| Legal Registration Number VC | `https://gaia-x.our-domain.eu/gaia-x/lrn.jwt` |
-| Legal Person VC | `https://gaia-x.our-domain.eu/gaia-x/legal-person.jwt` |
-| Terms & Conditions VC | `https://gaia-x.our-domain.eu/gaia-x/tandc.jwt` |
+| Legal Registration Number | `https://gaia-x.our-domain.eu/gaia-x/lrn.jwt` |
+| Legal Person | `https://gaia-x.our-domain.eu/gaia-x/legal-person.jwt` |
+| Terms & Conditions | `https://gaia-x.our-domain.eu/gaia-x/tandc.jwt` |
 | Compliance VC | `https://gaia-x.our-domain.eu/gaia-x/compliance-vc.jwt` |
 
----
-
-## Step 3 — Validate before submitting
-
-These two checks catch nearly every failure.
+### 2.3 Check
 
 ```bash
-# a) does our DID resolve and parse?
+# the DID resolves; it must show our key, type JsonWebKey2020, with x5u pointing at cert.pem
 curl "https://dev.uniresolver.io/1.0/identifiers/did:web:gaia-x.our-domain.eu"
 
-# b) is our chain rooted in a GAIA-X trust anchor?  (POST, not GET — and on the REGISTRY host)
+# the Registry accepts the chain: expect exactly {"result":true}
 curl -X POST "https://registry.lab.gaia-x.eu/development/api/trustAnchor/chain/file" \
      -H 'Content-Type: application/json' \
      -d '{"uri":"https://gaia-x.our-domain.eu/cert.pem"}'
 ```
 
-- Success for (b) is exactly `{"result":true}`. A `409` means the chain is wrong — fix Step 1
-  before going further; the Compliance call will fail for the same reason.
-- The resolved DID must show our `verificationMethod`, type `JsonWebKey2020`, and an `x5u`
-  pointing at our live `cert.pem`.
-- Also useful: DID Lint <https://did-lint.org/>.
-
-> The old `registrationnumber.notary.…/v1/api/trustAnchor/chain?vcUrl=` URL no longer exists.
-> The v2 Notary has no trust-anchor endpoint at all — this check moved to the **Registry**.
+A `409` means the chain is wrong (2.1). A clearing house would refuse the credentials for the
+same reason.
 
 ---
 
-## Step 4 — Get the credentials
+## Step 3 — Optional: a lab Compliance VC for our own identity
 
-### Path A — Wizard smoke test (no cert, no key)
+Step 1 used the Wizard's test identity, and the Wizard can't use our key against the lab. To see
+our own certificate, DID and hosting accepted end to end before production, the credentials can
+be obtained by hand. This is also what the `gx` tool automates
+([`automation/README.md`](automation/README.md)), so it is a useful preparation for automating
+later.
 
-Open <https://wizard.lab.gaia-x.eu/> → toggle off *I'll use my own private key for signing (production use)*. Flow: `Start → Legal Person → Terms & Conditions → Sign → Compliance Check`.
-
-What happens, step by step (verified against Wizard v2.3.0):
-
-| Step | What the Wizard does | Real or dummy? |
-|---|---|---|
-| Legal Person | You enter the Step 0 data. The Wizard calls the **lab Notary** with the number; the Notary validates it against the real external registry and returns a Notary-signed LRN VC. | **Real** — a wrong number fails here |
-| Terms & Conditions | Tick the box; the current hash is filled in. | real hash |
-| Sign | Legal Person + T&C VCs are signed by the external `vc-jwt.io` service with a **shared dummy key**; issuer is `did:web:vc-jwt.io:api`. Each VC is stored on the Wizard's own server at `…/api/credentials/<uuid>`. | **Dummy identity** |
-| Compliance Check | VP built, signed by `vc-jwt.io`, POSTed to `compliance.lab.gaia-x.eu/development`. Full validation runs (signatures, shapes, Notary signature, T&C hash). Returns a Compliance VC signed by the **lab** GXDCH. | real check, wrong subject |
-| Credential | Everything is shown; **Download all credentials** gives `credentials.zip`. | — |
-
-The Compliance VC attests `vc-jwt.io`'s identity, not ours — **do not host
-it and do not push it to CES.**
-
-**What `credentials.zip` contains and why it is still useful.** The three input VCs, the
-Compliance VC and the VP, each as `.jwt`, named by display name (`Terms and conditions.jwt`, `Compliance Verifiable
-Credential.jwt`, …). They are worthless as *our* credentials, but they are **correct,
-machine-produced Loire/v2 examples built from our own legal data** — the best template for
-authoring the Legal Person and T&C VCs in Path B: copy the payloads, replace `issuer`, `id` and
-`kid` with ours, re-sign with our key.
-
-So Path A proves exactly three things: the registration number passes a GAIA-X Notary, the legal
-data passes the shape validation, and the lab is up. Nothing about the certificate, key, DID or
-hosting.
-
-
-### Path B — real dev test with our own identity (no Wizard)
-
-1. **Get the Legal Registration Number VC** from the lab Notary (it counter-signs it):
-
-   ```bash
-   LRN=https://gaia-x.our-domain.eu/gaia-x/lrn.jwt
-   curl -G "https://registrationnumber.notary.lab.gaia-x.eu/development/registration-numbers/lei-code/<OUR-LEI>" \
-        --data-urlencode "vcId=$LRN" --data-urlencode "subjectId=$LRN#cs"
-   ```
-   Save the response to `static/gaia-x/lrn.jwt` so the URL above resolves. The Notary uses
-   `subjectId` as the LRN's `credentialSubject.id`, and the Legal Person VC points at it through
-   `gx:registrationNumber`, so pass `<LRN URL>#cs` (the convention in the Compliance Service's
-   own examples), not the DID.
-
-2. **Author and sign the Legal Person VC and the Terms & Conditions VC** with our key, as
-   enveloped VC-JWTs (`RS256` or `ES256`, matching the key type in `did.json`; the lab accepts
-   both). `iss` (our DID) and `kid` (our verification method, e.g.
-   `did:web:gaia-x.our-domain.eu#key-1`) are mandatory **protected headers**. Publish each at
-   the URL reserved in Step 2. The exact payloads `gx` produces are in
-   `automation/gx/credentials.py`.
-
-3. **Bundle all three into a Verifiable Presentation** and sign it with the same key
-   (VP-JWT, per [W3C vc-jose-cose](https://www.w3.org/TR/vc-jose-cose/#with-jose)).
-
-4. **Submit to the lab Compliance Service — the response body *is* the Compliance VC:**
-
-   ```bash
-   VCID=$(python -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1],safe=''))" \
-          "https://gaia-x.our-domain.eu/gaia-x/compliance-vc.jwt")
-   curl -X POST \
-     "https://compliance.lab.gaia-x.eu/development/api/credential-offers/standard-compliance?vcid=$VCID" \
-     -H 'Content-Type: application/vp+jwt' \
-     --data-binary @our-vp.jwt \
-     -o static/gaia-x/compliance-vc.jwt \
-     -w '\nHTTP %{http_code}  %{content_type}\n'
-   ```
-
-
-
-   | Outcome | HTTP | Body |
-   |---|---|---|
-   | success | **`201`**, `Content-Type: application/vc+jwt` | the Compliance VC, as **one JWT string** (`eyJ…`.`…`.`…`) |
-   | failure | `4xx` / `409` | JSON with a `message` / `errors` list naming the failed check |
-
-   Because `-o` writes the body to `static/gaia-x/compliance-vc.jwt`, the file appears at the
-   exact URL we declared as `vcid` — nginx serves it immediately. **On failure the same `-o`
-   writes the JSON error into that file**, so always check the printed status and delete the
-   file if it isn't `201`.
-
-   Quick look at what came back (payload only, no verification):
-
-   ```bash
-   cut -d. -f2 static/gaia-x/compliance-vc.jwt | tr '_-' '/+' | base64 -d 2>/dev/null | python -m json.tool
-   ```
-
-Before responding, the service resolves the `did:web`, verifies each signature against the `x5u`
-chain, checks the chain root against the Registry, checks the T&C hash, and re-checks the
-registration number with the Notary.
-
-
-> **Do not push anything to CES during a test run** — the lab CES is world-readable (anyone can
-> `GET https://ces-development.lab.gaia-x.eu/v2/credentials-events`), so a test credential would
-> be publicly advertised.
-
----
-
-## Step 5 — Final check
-
-Step B4 already wrote the Compliance VC into `static/`, so nothing needs copying. Confirm all six files resolve publicly:
-
-> During submission the
-> Compliance Service fetches only `did.json`, `cert.pem` and the Registry — the VCs travel
-> *inside* the VP, so the POST would succeed even if `lrn.jwt` etc. were not yet online.
-> But the Compliance VC it returns is just a list of `{id, integrity}` pointers to those files.
-> **Anyone who later verifies our compliance resolves those pointers**.
+### 3.1 Get the Legal Registration Number VC
 
 ```bash
-curl -I https://gaia-x.our-domain.eu/.well-known/did.json       # 200, application/json, CORS *
-curl -I https://gaia-x.our-domain.eu/cert.pem                   # 200, application/x-pem-file
-curl -I https://gaia-x.our-domain.eu/gaia-x/lrn.jwt             # 200, application/jwt
-curl -I https://gaia-x.our-domain.eu/gaia-x/legal-person.jwt    # 200, application/jwt
-curl -I https://gaia-x.our-domain.eu/gaia-x/tandc.jwt           # 200, application/jwt
-curl -I https://gaia-x.our-domain.eu/gaia-x/compliance-vc.jwt   # 200, application/jwt, CORS *
+LRN=https://gaia-x.our-domain.eu/gaia-x/lrn.jwt
+curl -G "https://registrationnumber.notary.lab.gaia-x.eu/development/registration-numbers/vat-id/NL821984986B01" \
+     --data-urlencode "vcId=$LRN" --data-urlencode "subjectId=$LRN#cs" \
+     -o static/gaia-x/lrn.jwt
 ```
 
-Sanity check the Compliance VC: its `credentialSubject` is a list of `{id, integrity}` pointers
-to the three VCs we submitted. It contains **no endpoints and no dataset information** — it only
-attests that we are a conformant participant.
+The Notary checks the number and returns the credential, signed by the Notary, with our URL as
+its `id`. The file must contain a single JWT (`eyJ…`); if the Notary refuses, it contains the
+error as JSON instead, so delete it and fix the cause.
+
+### 3.2 Sign the Legal Person and Terms & Conditions VCs
+
+Write both credentials and sign them with the identity key. Their content and the signing format
+are in [`gaia-x-onboarding.md`](gaia-x-onboarding.md), Step 3. Save them as
+`static/gaia-x/legal-person.jwt` and `static/gaia-x/tandc.jwt`.
+
+### 3.3 Submit them for the Compliance VC
+
+Put the three credentials into a Verifiable Presentation (VP), sign it, and send it to the
+Compliance Service; how, and in which order, is in [`gaia-x-onboarding.md`](gaia-x-onboarding.md),
+Step 4, Option B. For the lab, use the endpoint
+`https://compliance.lab.gaia-x.eu/development/api/credential-offers/standard-compliance`. A `201`
+answer is the Compliance VC: save it as `static/gaia-x/compliance-vc.jwt`. Any other answer is
+JSON naming the check that failed.
+
+### 3.4 Check that all six files are online
+
+```bash
+for f in .well-known/did.json cert.pem gaia-x/lrn.jwt gaia-x/legal-person.jwt gaia-x/tandc.jwt gaia-x/compliance-vc.jwt; do
+  curl -s -o /dev/null -w "%{http_code}  $f\n" "https://gaia-x.our-domain.eu/$f"
+done
+```
+
+All must answer `200`. The Compliance VC lists the other three credentials by URL and checksum,
+so anyone verifying our compliance later fetches them from here and compares. The hosted files
+must stay exactly the ones that were submitted.
 
 ---
 
-## Quick checklist
+## Checklist
 
 ```
-[ ] Step 0  Legal name, registration number (LEI preferred; NOT EUID), HQ + legal country codes
-[ ] Path A  Wizard smoke test passes -> legal data + number are acceptable
-[ ] gx      (automated alternative to Steps 1-5) `gx run -i` ends with "Result: renewed"
-[ ] Step 1  LE cert obtained; cert.pem = fullchain + self-signed root; last cert is self-signed
-[ ] Step 2  did.json generated; did.json + cert.pem serve 200 with CORS *; VC URLs reserved
-[ ] Step 3  DID resolves AND trustAnchor/chain/file returns {"result":true} on /development
-[ ] Step B1 LRN VC obtained from lab Notary and published at its vcId URL
-[ ] Step B2 Legal Person + T&C VCs signed with our key and published
-[ ] Step B3 VP signed; POSTed to compliance .../development/... -> Compliance VC issued
-[ ] Step 5  All six URLs return 200; nothing pushed to CES
+[ ] Step 0  Legal data collected; the registration number is LEI, VAT ID or EORI (not EUID)
+[ ] Step 1  The Wizard in test mode ends with a "Test" Compliance credential
+[ ] Step 2  cert.pem = full chain ending in the self-signed root
+            did.json generated and served; credential URLs fixed
+            the DID resolves; the Registry answers {"result":true}
+[ ] Step 3  (optional) LRN, Legal Person, T&C and Compliance VCs published;
+            all six URLs answer 200; nothing pushed to CES
 ```
----

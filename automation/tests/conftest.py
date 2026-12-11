@@ -365,7 +365,7 @@ def iso(moment: datetime) -> str:
 class FakeGxdch(Gxdch):
     """The GXDCH, Caddy's CA and our own nginx, in memory.
 
-    Formats mirror what the lab returned on 2026-11-02: PS256 LRN with `iss`/`kid` headers,
+    Formats mirror what the lab returns: PS256 LRN with `iss`/`kid` headers,
     a gx:ParticipantComplianceCredential listing {id, gx:credentialType, digestSRI}.
     `submit` verifies the VP and our VCs the way gx-compliance does (iss/kid, did.json key).
     """
@@ -434,6 +434,13 @@ class FakeGxdch(Gxdch):
         if self.refuse:
             raise StepError(f"the Compliance Service refused the presentation (HTTP 409): {self.refuse}")
         vcs = [e["id"].split(",", 1)[1] for e in self._verify(vp_jwt)["verifiableCredential"]]
+        # Like the real service: the first gaia-x context in the VP sets the ontology version,
+        # and credentials of another version are not recognised.
+        contexts = [c for t in vcs for c in jws.decode(t)[1]["@context"] if isinstance(c, str)]
+        version = next(c for c in contexts if "w3id.org/gaia-x/" in c)
+        if version not in self.cfg.credentials["contexts_legal_person"]:
+            raise StepError("the Compliance Service refused the presentation (HTTP 400): "
+                            '"PA1.1 - Please provide at least one Legal Person or Service Offering"')
         compliant = []
         for token in vcs:
             payload = self._verify(token)
@@ -442,7 +449,7 @@ class FakeGxdch(Gxdch):
             compliant.append({"id": payload["id"], "gx:credentialType": gx_type, "digestSRI": digest})
         now = datetime.now(timezone.utc)
         payload = {
-            "@context": ["https://www.w3.org/ns/credentials/v2", "https://w3id.org/gaia-x/development#"],
+            "@context": ["https://www.w3.org/ns/credentials/v2", "https://w3id.org/gaia-x/2.5.0#"],
             "type": ["VerifiableCredential", "gx:ParticipantComplianceCredential"],
             "id": vc_id,
             "issuer": COMPLIANCE_DID,

@@ -51,19 +51,18 @@ vc_renew_days = 21       # re-issue when the Compliance VC has fewer days left
 vc_validity_days = 90    # validUntil of our self-signed VCs and the VP
 
 [credentials]
-# Must be one of the values gx:IssuerShape accepts; the preflight step checks it
-# against the Registry. Changing it means accepting new Gaia-X terms: a human decision.
-# Accepted on 2026-10-27: 4bd7554097444c960292b4726c2efa1373485e8a5565d94d41195214c5e0ceb3,
-#                         067dcac5efd18c1927deb1ffed3feab6d0ad044c0a9a263e6d5d8bdc43224515
+# Hash of the Gaia-X terms.
 tandc_hash = "4bd7554097444c960292b4726c2efa1373485e8a5565d94d41195214c5e0ceb3"
-# JSON-LD contexts, as in the lab Registry's own credentials (2026-10-27).
+# JSON-LD contexts: the released Gaia-X ontology 2.5.0. That context doesn't define the schema:
+# prefix, so it is declared inline. Keep the gaia-x URL before the inline map: the Compliance
+# Service looks for the first gaia-x URL to pick the ontology version.
 contexts_legal_person = [
-  "http://schema.org/",
   "https://www.w3.org/ns/credentials/v2",
-  "https://w3id.org/gaia-x/development#",
+  "https://w3id.org/gaia-x/2.5.0#",
+  { schema = "https://schema.org/" },
 ]
 contexts_tandc = [
   "https://www.w3.org/ns/credentials/v2",
-  "https://w3id.org/gaia-x/development#",
+  "https://w3id.org/gaia-x/2.5.0#",
 ]
-shapes_version = "development"   # Registry /shapes/<version> used for the T&C pre-flight check
+shapes_version = "2.5.0"   # Registry shapes

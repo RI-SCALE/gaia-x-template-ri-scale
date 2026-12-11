@@ -42,7 +42,7 @@ registration_number = "NL821984986B01"
 "vcard:region" = "NL32"
 '''
 VC_JWT_IO = "https://vc-jwt.io/api/verifiable-credentials"
-LETS_ENCRYPT_SITES = ["letsencrypt.org", "certbot.eff.org"]   # ECDSA and RSA chains (2026-11-02)
+LETS_ENCRYPT_SITES = ["letsencrypt.org", "certbot.eff.org"]   # one ECDSA and one RSA chain
 
 
 @pytest.fixture
@@ -90,10 +90,10 @@ def test_full_compliance_run(lab) -> None:
     now = datetime.now(timezone.utc)
     until = now + timedelta(days=90)
     lrn = http.registration_number_vc(cfg.url("lrn"), credentials.registration_number_subject(cfg))
-    body = [
-        {"@context": CREDENTIALS_V2_CONTEXT, "id": f"data:{VC_JWT},{lrn}", "type": "EnvelopedVerifiableCredential"},
+    body = [   # same order as gx: the LRN last (see the issue step)
         credentials.legal_person(cfg, now, until),
         credentials.terms_and_conditions(cfg, now, until),
+        {"@context": CREDENTIALS_V2_CONTEXT, "id": f"data:{VC_JWT},{lrn}", "type": "EnvelopedVerifiableCredential"},
     ]
     signed = requests.post(VC_JWT_IO, json=body, timeout=60)
     signed.raise_for_status()
@@ -102,6 +102,6 @@ def test_full_compliance_run(lab) -> None:
 
     token = http.submit(vp, cfg.url("compliance"))
     ctx = Context(cfg, http)
-    ctx.staged = dict(zip(("lrn", "legal_person", "tandc"), vcs, strict=True))
+    ctx.staged = dict(zip(("legal_person", "tandc", "lrn"), vcs, strict=True))
     assert "matching digests" in check_compliance_vc(ctx, token)
     assert "gx:ParticipantComplianceCredential" in jws.decode(token)[1]["type"]

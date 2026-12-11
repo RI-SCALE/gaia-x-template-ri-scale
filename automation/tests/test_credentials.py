@@ -39,7 +39,9 @@ def test_legal_person(deployment: Deployment) -> None:
     assert subject["gx:headquartersAddress"] == {
         "type": "gx:Address", "gx:countryCode": "NL", "vcard:locality": "Amsterdam"}
     assert subject["gx:legalAddress"] == {"type": "gx:Address", "gx:countryCode": "NL"}
-    assert "https://w3id.org/gaia-x/development#" in lp["@context"]
+    assert lp["@context"][0] == "https://www.w3.org/ns/credentials/v2"   # VC Data Model 2.0
+    assert "https://w3id.org/gaia-x/2.5.0#" in lp["@context"]
+    assert {"schema": "https://schema.org/"} in lp["@context"]   # the IRI the shapes use for schema:name
 
 
 def test_terms_and_conditions(deployment: Deployment) -> None:

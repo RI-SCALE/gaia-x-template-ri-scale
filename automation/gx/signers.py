@@ -101,7 +101,7 @@ class TransitSigner(Signer):
     allows reading the key's public part and signing with it, nothing else; the key is
     non-exportable even for the admin. The same calls work on HashiCorp Vault.
 
-    Formats verified against OpenBao 2.7.1 (2026-11-05): signatures come back as
+    Formats as OpenBao 2.7.1 returns them: signatures come back as
     "vault:v<N>:<value>", standard base64 for RSA and, with marshaling_algorithm=jws,
     base64url raw r||s for EC. A sealed server answers 503 to every request.
     """

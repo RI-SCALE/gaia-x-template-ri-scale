@@ -297,7 +297,9 @@ class IssueStep(Step):
         vc_header = credentials.header(cfg, signer.alg, "vc")
         lp = jws.encode(vc_header, credentials.legal_person(cfg, now, until), signer.sign)
         tc = jws.encode(vc_header, credentials.terms_and_conditions(cfg, now, until), signer.sign)
-        vp_payload = credentials.presentation(cfg, [lrn, lp, tc], now, until)
+        # The LRN goes last: the Compliance Service validates all credentials against the ontology
+        # version of the first gaia-x context in the VP, and the Notary's LRN uses an older one.
+        vp_payload = credentials.presentation(cfg, [lp, tc, lrn], now, until)
         vp = jws.encode(credentials.header(cfg, signer.alg, "vp"), vp_payload, signer.sign)
         if not all(jws.verify(t, signer.public_key()) for t in (lp, tc, vp)):
             raise StepError("self-check failed: a freshly signed credential does not verify")
@@ -429,16 +431,20 @@ STATUS_STEPS: Final[tuple[Step, ...]] = tuple(s for s in STEPS if s.name in ("ce
 # ── Wizard fallback ───────────────────────────────────────────────────────────
 
 def import_wizard_zip(cfg: Config, zip_path: Path) -> list[str]:
-    """Place the credentials from a Wizard `credentials.zip` by their own id URL.
+    """Place the credentials from a Wizard `credentials.zip` by the URL in their id.
 
-    Only credentials whose id is one of our URLs are taken, so a Path A zip (dummy
-    vc-jwt.io identity, ids on the Wizard's server) imports nothing.
+    File names are ignored. Only credentials whose id is one of our URLs are taken, so a zip
+    from the Wizard's test mode imports nothing.
     """
     by_url = {cfg.url(name): name for name in CREDENTIAL_ORDER}
     found, lines = {}, []
     with zipfile.ZipFile(zip_path) as archive:
         for entry in archive.namelist():
+            if entry.endswith("/"):
+                continue
             if not entry.endswith(".jwt"):
+                # a .json entry is an unsigned copy, which can't be hosted
+                lines.append(f"skipped {entry}: not a .jwt file")
                 continue
             token = archive.read(entry).decode("utf-8", errors="replace").strip()
             try:
